@@ -1,0 +1,21 @@
+#!/usr/bin/make -f
+
+#export DH_VERBOSE=1
+
+PACKAGE_OWNER ?= ${package_owner}
+
+override_dh_auto_build:
+	cp -f debian/extra/ns_somi.js platform/app/public/config/ns_somi.js
+	yarnpkg install --frozen-lockfile
+	PUBLIC_URL=/assets/ohif-viewer/ APP_CONFIG=config/ns_somi.js yarnpkg build
+
+#override_dh_auto_test:
+#	yarnpkg test:data
+#	yarnpkg test:e2e
+
+override_dh_auto_install:
+	mkdir -p debian/tmp
+	bash debian/install.sh
+
+%:
+	dh $@

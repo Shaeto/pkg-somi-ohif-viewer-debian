@@ -1,0 +1,13 @@
+#!/bin/bash
+
+BUILD_ROOT=$(pwd)/debian/tmp
+
+# Create the target build directory hierarchy
+mkdir -p $BUILD_ROOT/usr/share/${package_folder}/web/assets/ohif-viewer
+cp -r platform/app/dist/* $BUILD_ROOT/usr/share/${package_folder}/web/assets/ohif-viewer
+for f in $(find $BUILD_ROOT/usr/share/${package_folder}/web/assets/ohif-viewer -type f -name "*.map"); do rm -f $f; done
+install -m755 debian/extra/ohif-viewer.cgi $BUILD_ROOT/usr/share/${package_folder}/web/ohif-viewer.cgi
+
+# httpd config
+mkdir -p $BUILD_ROOT/etc/apache2/conf.d/somi.d
+install -m644 debian/extra/general-ohif-viewer.conf $BUILD_ROOT/etc/apache2/conf.d/somi.d/general-ohif-viewer.conf

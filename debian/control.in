@@ -1,0 +1,18 @@
+Source: ${package_owner}-ohif-viewer
+Maintainer: Evgeny Sabelskiy <evgeny.sabelskiy@yandex.ru>
+Priority: optional
+Build-Depends: debhelper-compat (= 13),
+               tar,
+               gzip,
+               yarnpkg
+Standards-Version: 4.6.0
+Homepage: https://viewer.ohif.org/
+Rules-Requires-Root: no
+
+Package: ${package_owner}-ohif-viewer
+Section: somi/viewer
+Architecture: all
+Depends: ${package_owner}-ui
+Description: OHIF Viewer
+ The Open Health Imaging Foundation (OHIF) Viewer is an open source,
+ web-based, medical imaging platform.
