@@ -27,11 +27,12 @@ build_deb:
 
   before_scripts:
     - apt-get update -y
-    - apt-get install -y dpkg-dev devscripts debhelper curl git gpg sudo
+    - apt-get install -y dpkg-dev devscripts debhelper sudo
 
   script:
     - echo "Начало сборки для ${DISTRO} (${ARCH})"
-    - make deb
+    - make deb > stdlog 2>&1
+    - sleep 3000
 
   artifacts:
     name: "deb-package"
