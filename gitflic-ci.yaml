@@ -1,0 +1,72 @@
+variables:
+  COMPANY_ALIAS: "novoscript"
+  DEB_COMPONENT: "main"
+  REGISTRY_URL: "registry.gitflic.ru"
+  PACKAGE_NAME: "somi-ohif-viewer"
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "web"
+      when: always
+    - when: never
+
+stages:
+  - build
+  - upload
+
+build_deb:
+  stage: build
+
+  parallel:
+    matrix:
+      - DISTRO: "alse1.8"
+        ARCH: "amd64"
+        BUILD_IMAGE: "registry.astralinux.ru/library/astra/ubi18:latest"
+
+  image: $BUILD_IMAGE
+
+  before_scripts:
+    - apt-get update -y
+    - apt-get install -y dpkg-dev devscripts debhelper curl git gpg sudo
+
+  script:
+    - echo "Начало сборки для ${DISTRO} (${ARCH})"
+    - make deb
+
+  artifacts:
+    name: "deb-package"
+    paths:
+      - "build/deb/*.deb"
+    expire_in: 2 days
+
+upload_to_company:
+  stage: upload
+  image: curlimages/curl:latest
+  parallel:
+    matrix:
+      - DISTRO: "alse1.8"
+        ARCH: "amd64"
+
+  needs:
+    - job: build_deb
+      parallel:
+        matrix:
+          - DISTRO: "alse1.8"
+            ARCH: "amd64"
+            BUILD_IMAGE: "registry.astralinux.ru/library/astra/ubi18:latest"
+  script:
+    - |
+      TARGET_DIR="build/deb"
+      echo "Сканирование каталога ${TARGET_DIR} для дистрибутива ${DISTRO}..."
+      if [ ! -d "$TARGET_DIR" ]; then
+        echo "Ошибка: Каталог ${TARGET_DIR} не найден!"
+        exit 1
+      fi
+      # Перебираем и отправляем все файлы из конкретного подкаталога
+      for file in $(find "$TARGET_DIR" -name "*.deb"); do
+        echo "Загрузка пакета: $file -> Репозиторий: ${DISTRO}"
+        curl --user "${CI_REGISTRY_USER}:${GITFLIC_TRANSPORT_TOKEN}" \
+          --upload-file "${file}" \
+          "https://${REGISTRY_URL}/company/${COMPANY_ALIAS}/package/-/deb/pool/${DISTRO}/${DEB_COMPONENT}/upload"
+        echo -e "\nУспешно отправлен."
+      done
