@@ -21,7 +21,7 @@ build_deb:
     matrix:
       - DISTRO: "alse1.8"
         ARCH: "amd64"
-        BUILD_IMAGE: "debian:trixie-slim"
+        BUILD_IMAGE: "ubuntu:26.04"
 
   image: $BUILD_IMAGE
 
@@ -59,7 +59,7 @@ upload_to_company:
         matrix:
           - DISTRO: "alse1.8"
             ARCH: "amd64"
-            BUILD_IMAGE: "debian:trixie-slim"
+            BUILD_IMAGE: "ubuntu:26.04"
   script:
     - |
       TARGET_DIR="build/deb"
