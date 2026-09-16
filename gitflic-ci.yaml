@@ -34,10 +34,7 @@ build_deb:
 
   script:
     - echo "Начало сборки для ${DISTRO} (${ARCH})"
-    - make deb > stdlog 2>&1
-
-  after_script:
-    - sleep 1200
+    - make deb
 
   artifacts:
     name: "deb-package"
