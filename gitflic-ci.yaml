@@ -21,7 +21,7 @@ build_deb:
     matrix:
       - DISTRO: "alse1.8"
         ARCH: "amd64"
-        BUILD_IMAGE: "node:20.18.0-bookworm"
+        BUILD_IMAGE: "debian:trixie-slim"
 
   image: $BUILD_IMAGE
 
@@ -59,7 +59,7 @@ upload_to_company:
         matrix:
           - DISTRO: "alse1.8"
             ARCH: "amd64"
-            BUILD_IMAGE: "node:20.18.0-bookworm"
+            BUILD_IMAGE: "debian:trixie-slim"
   script:
     - |
       TARGET_DIR="build/deb"
