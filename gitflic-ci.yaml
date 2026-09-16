@@ -27,12 +27,14 @@ build_deb:
 
   before_scripts:
     - apt-get update -y
-    - apt-get install -y dpkg-dev devscripts debhelper sudo
+    - apt-get install -y dpkg-dev devscripts debhelper sudo curl unzip
+    - curl -fsSL https://bun.sh | bash
+    - export BUN_INSTALL="$HOME/.bun"
+    - export PATH="$BUN_INSTALL/bin:$PATH"
 
   script:
     - echo "Начало сборки для ${DISTRO} (${ARCH})"
-    - make deb > stdlog 2>&1
-    - sleep 3000
+    - make deb
 
   artifacts:
     name: "deb-package"
