@@ -27,7 +27,7 @@ build_deb:
 
   before_script:
     - apt-get update -y
-    - apt-get install -y dpkg-dev devscripts debhelper sudo curl unzip
+    - apt-get install -y dpkg-dev devscripts debhelper equivs sudo curl unzip
     - curl -fsSL https://bun.sh/install | bash
     - export BUN_INSTALL="$HOME/.bun"
     - export PATH="$BUN_INSTALL/bin:$PATH"
