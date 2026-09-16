@@ -1,7 +1,7 @@
 PACKAGE_OWNER ?= somi
 PACKAGE_FOLDER ?= somi
-OHIF_VIEWER_VERSION ?= 3.12.11
-OHIF_VIEWER_SRC ?= https://github.com/OHIF/Viewers/archive/refs/tags/v3.12.11.tar.gz
+OHIF_VIEWER_VERSION ?= 3.12.17
+OHIF_VIEWER_SRC ?= https://github.com/OHIF/Viewers/archive/refs/tags/v3.12.17.tar.gz
 FILENAME = SOURCES/$(PACKAGE_OWNER)-ohif-viewer-$(OHIF_VIEWER_VERSION).tar.gz
 
 sources: $(FILENAME)
