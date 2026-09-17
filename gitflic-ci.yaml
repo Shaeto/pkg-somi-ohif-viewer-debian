@@ -17,11 +17,15 @@ stages:
 build_deb:
   stage: build
 
+  variables:
+    DEBIAN_FRONTEND: "noninteractive"
+    TZ: "Europe/Moscow"
+
   parallel:
     matrix:
       - DISTRO: "alse1.8"
         ARCH: "amd64"
-        BUILD_IMAGE: "ubuntu:26.04"
+        BUILD_IMAGE: "node:20-bookworm"
 
   image: $BUILD_IMAGE
 
@@ -34,10 +38,7 @@ build_deb:
 
   script:
     - echo "Начало сборки для ${DISTRO} (${ARCH})"
-    - make deb > stdlog 2>&1
-
-  after_script:
-    - sleep 1200
+    - make deb
 
   artifacts:
     name: "deb-package"
@@ -59,7 +60,7 @@ upload_to_company:
         matrix:
           - DISTRO: "alse1.8"
             ARCH: "amd64"
-            BUILD_IMAGE: "ubuntu:26.04"
+            BUILD_IMAGE: "node:20-bookworm"
   script:
     - |
       TARGET_DIR="build/deb"
