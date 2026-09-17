@@ -1,10 +1,10 @@
-${package_owner}-ohif-viewer (3.12.17-1) stable; urgency=low
+${package_owner}-ohif-viewer (3.12.17-1) unstable; urgency=low
 
   * release 3.12.17-1
 
  -- Evgeny Sabelskiy <evgeny.sabelskiy@yandex.ru>  Wed, 16 Sep 2026 21:33:00 +0300
 
-${package_owner}-ohif-viewer (3.12.11-1) stable; urgency=low
+${package_owner}-ohif-viewer (3.12.11-1) unstable; urgency=low
 
   * release 3.12.11-1
 
