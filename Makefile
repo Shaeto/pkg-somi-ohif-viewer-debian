@@ -28,7 +28,28 @@ prepare: control-stamp
 	chmod 755 build/deb/OHIFViewer/debian/rules
 
 deb: sources prepare
-	cd build/deb/OHIFViewer ; sudo mk-build-deps -i -r -t "apt-get --no-install-recommends -y"
+	@echo "=== Запуск установки зависимостей ==="
+	@cd build/deb/OHIFViewer && \
+	    if sudo mk-build-deps -i -t "apt-get --no-install-recommends -y"; then \
+	    echo "=== [УСПЕХ] Зависимости успешно установлены ==="; \
+	    echo "Удаляем временный .deb файл..."; \
+	    sudo rm -f *build-deps_*_all.deb; \
+	else \
+	    echo "\n=== [ОШИБКА] Установка завершилась неудачно ==="; \
+	    echo "Поиск .deb файла для диагностики..."; \
+	    DEB_FILE=$$(ls -t *build-deps_*_all.deb 2>/dev/null | head -n 1); \
+	    if [ -z "$$DEB_FILE" ]; then \
+		echo "Критическая ошибка: .deb файл не найден в build/deb/OHIFViewer/"; \
+		exit 1; \
+	    fi; \
+	    echo "Найден файл: $$DEB_FILE"; \
+	    echo "\n=== Запуск симуляции установки для выявления конфликтов ==="; \
+	    sudo apt-get install ./$$DEB_FILE --no-install-recommends -s || true; \
+	    echo "\n=== Список всех требуемых пакетов из метаданных ==="; \
+	    dpkg-deb -I ./$$DEB_FILE | grep -E "Depends:|Полагается на:"; \
+	    echo "\nВнимание: Файл $$DEB_FILE оставлен для ручного анализа. Удалите его вручную после исправления ошибок."; \
+	    exit 1; \
+	fi
 	cd build/deb/OHIFViewer ; dpkg-buildpackage --build=binary -uc -us -j$(shell nproc) -P$(OHIF_VIEWER_BUILD_PROFILES)
 
 clean:
