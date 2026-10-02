@@ -1,0 +1,63 @@
+tokens:
+  SERVICE_CONNECTION:
+    service_connection: registry-transport-service-connection
+    scope: org
+
+workflows:
+  build-deb:
+    tasks:
+      - name: build-deb-task
+        run_as_root: true
+        env:
+          DEB_COMPONENT: "main"
+          DISTRO: "trixie"
+          REGISTRY_HOST: "registry.yandexcloud.net"
+          REGISTRY_URL: "https://registry.yandexcloud.net/debian/cn1opanr3c57rsgectr8"
+        cubes:
+          - name: get-iam-token
+            env:
+              ID_TOKEN: ${{ tokens.SERVICE_CONNECTION.id_token }}
+              YC_SA_ID: ${{ tokens.SERVICE_CONNECTION.service_account_id }}
+            image: cr.yandex/sourcecraft/yc-iam:latest
+
+          - name: build-deb
+            image: docker.io/library/node:20-bookworm
+            script:
+                - apt-get update -y
+                - apt-get install -y dpkg-dev devscripts debhelper equivs sudo curl unzip
+                - curl -fsSL https://bun.sh/install | bash
+                - export BUN_INSTALL="$HOME/.bun"
+                - export PATH="$BUN_INSTALL/bin:$PATH"
+                - make deb
+            artifacts:
+              paths:
+                - build/deb/*.deb
+
+          - name: upload-deb
+            env:
+              REGISTRY_USERNAME: "iam"
+              REGISTRY_PASSWORD: ${{ cubes.get-iam-token.outputs.IAM_TOKEN }}
+            image: docker.io/curlimages/curl:latest
+            script:
+              - |
+                set -eou pipefail
+
+                TARGET_DIR="build/deb"
+                echo "==> Сканирование каталога ${TARGET_DIR} для дистрибутива ${DISTRO}..."
+                if [ ! -d "$TARGET_DIR" ]; then
+                  echo "Ошибка: Каталог ${TARGET_DIR} не найден!"
+                  exit 1
+                fi
+
+                # Перебираем и отправляем все .deb файлы из каталога сборки
+                for file in $(find "$TARGET_DIR" -name "*.deb"); do
+                  echo "==> Загрузка пакета: $file -> Реестр Yandex Cloud (${DISTRO}/${DEB_COMPONENT})"
+                  curl \
+                    --url-query "dist=${DISTRO}" \
+                    --url-query "comp=${DEB_COMPONENT}" \
+                    --user "${REGISTRY_USERNAME}:${REGISTRY_PASSWORD}" \
+                    --upload-file "${file}" \
+                    "${REGISTRY_URL}/upload/"
+                  echo ""
+                  echo "Успешно отправлен."
+                done
