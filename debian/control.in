@@ -4,7 +4,7 @@ Priority: optional
 Build-Depends: debhelper-compat (= 13),
                tar,
                gzip,
-               yarnpkg
+               nodejs (>= 16.9.0)
 Standards-Version: 4.6.0
 Homepage: https://viewer.ohif.org/
 Rules-Requires-Root: no
