@@ -38,13 +38,16 @@ build_deb:
 
   script:
     - echo "Начало сборки для ${DISTRO} (${ARCH})"
-    - make deb
+    - mkdir -p build_logs
+    - make deb > build_logs/compile.log 2>&1
 
   artifacts:
     name: "deb-package"
     paths:
+      - "build_logs/compile.log"
       - "build/deb/*.deb"
     expire_in: 2 days
+    when: always
 
 upload_to_company:
   stage: upload
