@@ -156,14 +156,14 @@ workflows:
     uses: build-deb-template
     with:
       DISTRO: "trixie"
-      BASE_IMAGE: "docker.io/library/debian:13-slim"
+      BASE_IMAGE: "docker.io/library/node:20-bookworm"
       #BUILD_PROFILES: ""
 
   build-debian-alse18:
     uses: build-deb-template
     with:
       DISTRO: "alse1.8"
-      BASE_IMAGE: "registry.astralinux.ru/library/astra/ubi18:latest"
+      BASE_IMAGE: "docker.io/library/node:20-bookworm"
       #BUILD_PROFILES: ""
       #GPG_CODESIGN_KEY_BASE64: ${{ secrets.GPG_CODESIGN_KEY_BASE64 }}
       #GPG_CODESIGN_KEY_PASS: ${{ secrets.GPG_CODESIGN_KEY_PASS }}
