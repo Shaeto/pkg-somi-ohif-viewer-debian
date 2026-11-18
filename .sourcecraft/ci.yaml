@@ -27,18 +27,10 @@ workflows:
       BUILD_PROFILES:
         type: string
         default: ""
-      GPG_CODESIGN_KEY_BASE64:
-        type: string
-        default: ""
-      GPG_CODESIGN_KEY_PASS:
-        type: string
-        default: ""
 
     runs_on: self-hosted
     env:
       DEB_BUILD_PROFILES: ${{ inputs.BUILD_PROFILES }}
-      GPG_CODESIGN_KEY_BASE64: ${{ inputs.GPG_CODESIGN_KEY_BASE64 }}
-      GPG_CODESIGN_KEY_PASS: ${{ inputs.GPG_CODESIGN_KEY_PASS }}
       DEB_COMPONENT: "main"
       DISTRO: ${{ inputs.DISTRO }}
       REGISTRY_HOST: "registry.yandexcloud.net"
@@ -57,60 +49,9 @@ workflows:
             # Подставляем базовый образ нужной ОС из параметра
             image: ${{ inputs.BASE_IMAGE }}
             script:
-              - |
-                set -eou pipefail
-
-                cleanup() {
-                  echo "==> Очистка секретных данных"
-                  /usr/bin/gpg-connect-agent reloadagent /bye || true
-                  rm -rf ~/.secret ~/.gnupg
-                }
-                trap cleanup EXIT
-
-                echo "==> Установка минимальных инструментов подготовки репозиториев"
-                apt-get update -y
-                apt-get install -y curl unzip gpg ca-certificates
-
-                if curl -fsIL "${REGISTRY_URL}/dists/${DISTRO}/Release" >/dev/null || curl -fsIL "${REGISTRY_URL}/dists/${DISTRO}/InRelease" >/dev/null; then
-                  echo "==> Добавляем репозиторий СОМИ для ${DISTRO}"
-                  mkdir -p /etc/apt/keyrings
-                  mkdir -p /etc/apt/sources.list.d
-                  curl -L "${REGISTRY_KEY_URL}" -o /etc/apt/keyrings/somi.asc
-                  echo "deb [signed-by=/etc/apt/keyrings/somi.asc] ${REGISTRY_URL} ${DISTRO} main" | tee /etc/apt/sources.list.d/somi.list
-
-                  echo "==> Повышаем приоритет репозитория проекта..."
-                  mkdir -p /etc/apt/preferences.d
-                  printf 'Package: *\nPin: origin %s\nPin-Priority: 1000\n' "${REGISTRY_HOST}" | tee /etc/apt/preferences.d/somi.pref
-                else
-                  echo "Репозиторий ${REGISTRY_URL} ${DISTRO} main недоступен или не существует, пропускаем."
-                fi
-                apt-get update -y
-
-                echo "==> Установка базовых инструментов сборки"
-                apt-get install -y --no-install-recommends \
-                  dpkg-dev devscripts debhelper sudo make gawk equivs
-
-                echo "==> Подготовка окружения подписи (если предоставлен секрет)"
-                if [ -n "${GPG_CODESIGN_KEY_BASE64:-}" ] ; then
-                  mkdir -p ~/.gnupg
-                  chmod 700 ~/.gnupg
-                  echo "${GPG_CODESIGN_KEY_BASE64}" | base64 -d | gpg --batch --import
-
-                  if [ -n "${GPG_CODESIGN_KEY_PASS:-}" ] ; then
-                    mkdir -p ~/.secret
-                    export DH_BSIGN_PASS_FILE=~/.secret/codesign_key.psw
-                    echo "${GPG_CODESIGN_KEY_PASS}" > "${DH_BSIGN_PASS_FILE}"
-                  fi
-
-                  export DH_BSIGN_KEYID=$(gpg --with-colons --list-secret-keys | awk -F: '/^fpr:/ {print $10; exit}')
-                  echo "allow-preset-passphrase" >> ~/.gnupg/gpg-agent.conf
-                  gpg-connect-agent reloadagent /bye
-                else
-                  echo "Секрет GPG_CODESIGN_KEY_BASE64 не задан: сборка будет без подписи"
-                fi
-
-                echo "==> Сборка deb-пакета, профили: ${DEB_BUILD_PROFILES}, пользователь: $(id)"
-                make deb
+                - apt-get update -y
+                - apt-get install -y dpkg-dev devscripts debhelper equivs sudo curl unzip
+                - make deb
             artifacts:
               paths:
                 - build/deb/*.deb
@@ -122,7 +63,7 @@ workflows:
             image: docker.io/curlimages/curl:latest
             script:
               - |
-                set -eou pipefail
+                set -eu
 
                 TARGET_DIR="build/deb"
                 echo "==> Сканирование каталога ${TARGET_DIR} для дистрибутива ${DISTRO}..."
@@ -165,5 +106,3 @@ workflows:
       DISTRO: "alse1.8"
       BASE_IMAGE: "docker.io/library/node:20-bookworm"
       #BUILD_PROFILES: ""
-      #GPG_CODESIGN_KEY_BASE64: ${{ secrets.GPG_CODESIGN_KEY_BASE64 }}
-      #GPG_CODESIGN_KEY_PASS: ${{ secrets.GPG_CODESIGN_KEY_PASS }}
