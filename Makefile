@@ -20,7 +20,7 @@ prepare: control-stamp
 	if [ -e build ] ; then rm -rf build ; fi
 	mkdir -p build/deb/OHIFViewer
 	ln -s ../../$(FILENAME) build/deb/$(PACKAGE_OWNER)-ohif-viewer_$(OHIF_VIEWER_VERSION).orig.tar.gz
-	cd build/deb/OHIFViewer ; tar -xzf ../../../$(FILENAME) --strip-components=1
+	cd build/deb/OHIFViewer ; tar --no-same-owner -xzf ../../../$(FILENAME) --strip-components=1
 	cp -af debian build/deb/OHIFViewer
 	cd build/deb/OHIFViewer/debian ; for f in $$(ls -1 package-*.in); do mv -f $$f $$(echo $$f | sed -e "s/^package-/$(PACKAGE_OWNER)-/g") ; done
 	cd build/deb/OHIFViewer/debian ; for f in $$(find . -type f -a -name "*.in" -print | sed -e "s/\.in$$//"); do sed -e "s/\$${package_owner}/$(PACKAGE_OWNER)/g" \
