@@ -4,12 +4,7 @@ OHIF_VIEWER_VERSION ?= 3.13.14
 OHIF_VIEWER_SRC ?= https://github.com/OHIF/Viewers/archive/refs/tags/v3.13.14.tar.gz
 FILENAME = SOURCES/$(PACKAGE_OWNER)-ohif-viewer-$(OHIF_VIEWER_VERSION).tar.gz
 
-# --- Определение дистрибутива из /etc/os-release ---
-OS_ID := $(shell . /etc/os-release && echo $$ID)
-OS_VERSION := $(shell . /etc/os-release && v=$${VERSION_ID:-$$VERSION_CODENAME} && echo $${v%%_*})
-OS_CODENAME := $(shell . /etc/os-release && echo $$VERSION_CODENAME)
-
-DIST_SUFFIX ?= ~$(OS_ID)$(OS_VERSION)
+DIST_SUFFIX ?=
 DIST_NAME ?= unstable
 
 BUILD_DIR = build/deb/OHIFViewer
@@ -37,9 +32,11 @@ prepare: control-stamp
 	    -e "s/\$${package_folder}/$(PACKAGE_FOLDER)/g" $$f.in > $$f ; rm -f $$f.in ; done
 	chmod 755 $(BUILD_DIR)/debian/rules
 	# Модификация версии в копии debian/changelog
-	cd $(BUILD_DIR) && \
-	    BASE_VER=$$(dpkg-parsechangelog -S Version) && \
-	    sed -i "1s/($${BASE_VER}) [^;]*/($${BASE_VER}$(DIST_SUFFIX)) $(DIST_NAME)/" debian/changelog
+	if [ -n "$(DIST_SUFFIX)" ]; then \
+	    cd $(BUILD_DIR) && \
+	        BASE_VER=$$(dpkg-parsechangelog -S Version) && \
+	        sed -i "1s/($${BASE_VER}) [^;]*/($${BASE_VER}~$(DIST_SUFFIX)) $(DIST_NAME)/" debian/changelog; \
+	fi
 
 deb: sources prepare
 	@echo "=== Запуск установки зависимостей ==="
