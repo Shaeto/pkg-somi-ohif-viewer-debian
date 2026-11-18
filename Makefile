@@ -36,6 +36,10 @@ prepare: control-stamp
 	cd $(BUILD_DIR)/debian ; for f in $$(find . -type f -a -name "*.in" -print | sed -e "s/\.in$$//"); do sed -e "s/\$${package_owner}/$(PACKAGE_OWNER)/g" \
 	    -e "s/\$${package_folder}/$(PACKAGE_FOLDER)/g" $$f.in > $$f ; rm -f $$f.in ; done
 	chmod 755 $(BUILD_DIR)/debian/rules
+	# Модификация версии в копии debian/changelog
+	cd $(BUILD_DIR) && \
+	    BASE_VER=$$(dpkg-parsechangelog -S Version) && \
+	    sed -i "1s/($${BASE_VER}) [^;]*/($${BASE_VER}$(DIST_SUFFIX)) $(DIST_NAME)/" debian/changelog
 
 deb: sources prepare
 	@echo "=== Запуск установки зависимостей ==="
