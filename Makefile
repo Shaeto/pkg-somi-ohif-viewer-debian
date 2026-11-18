@@ -1,8 +1,18 @@
 PACKAGE_OWNER ?= somi
 PACKAGE_FOLDER ?= somi
-OHIF_VIEWER_VERSION ?= 3.13.13
-OHIF_VIEWER_SRC ?= https://github.com/OHIF/Viewers/archive/refs/tags/v3.13.13.tar.gz
+OHIF_VIEWER_VERSION ?= 3.13.14
+OHIF_VIEWER_SRC ?= https://github.com/OHIF/Viewers/archive/refs/tags/v3.13.14.tar.gz
 FILENAME = SOURCES/$(PACKAGE_OWNER)-ohif-viewer-$(OHIF_VIEWER_VERSION).tar.gz
+
+# --- Определение дистрибутива из /etc/os-release ---
+OS_ID := $(shell . /etc/os-release && echo $$ID)
+OS_VERSION := $(shell . /etc/os-release && v=$${VERSION_ID:-$$VERSION_CODENAME} && echo $${v%%_*})
+OS_CODENAME := $(shell . /etc/os-release && echo $$VERSION_CODENAME)
+
+DIST_SUFFIX ?= ~$(OS_ID)$(OS_VERSION)
+DIST_NAME ?= unstable
+
+BUILD_DIR = build/deb/OHIFViewer
 
 sources: $(FILENAME)
 	rm -f control-stamp
@@ -18,19 +28,19 @@ control-stamp: debian/control.in debian/rules.in
 
 prepare: control-stamp
 	if [ -e build ] ; then rm -rf build ; fi
-	mkdir -p build/deb/OHIFViewer
+	mkdir -p $(BUILD_DIR)
 	ln -s ../../$(FILENAME) build/deb/$(PACKAGE_OWNER)-ohif-viewer_$(OHIF_VIEWER_VERSION).orig.tar.gz
-	cd build/deb/OHIFViewer ; tar --no-same-owner -xzf ../../../$(FILENAME) --strip-components=1
-	cp -af debian build/deb/OHIFViewer
-	cd build/deb/OHIFViewer/debian ; for f in $$(ls -1 package-*.in); do mv -f $$f $$(echo $$f | sed -e "s/^package-/$(PACKAGE_OWNER)-/g") ; done
-	cd build/deb/OHIFViewer/debian ; for f in $$(find . -type f -a -name "*.in" -print | sed -e "s/\.in$$//"); do sed -e "s/\$${package_owner}/$(PACKAGE_OWNER)/g" \
+	cd $(BUILD_DIR) ; tar --no-same-owner -xzf ../../../$(FILENAME) --strip-components=1
+	cp -af debian $(BUILD_DIR)
+	cd $(BUILD_DIR)/debian ; for f in $$(ls -1 package-*.in); do mv -f $$f $$(echo $$f | sed -e "s/^package-/$(PACKAGE_OWNER)-/g") ; done
+	cd $(BUILD_DIR)/debian ; for f in $$(find . -type f -a -name "*.in" -print | sed -e "s/\.in$$//"); do sed -e "s/\$${package_owner}/$(PACKAGE_OWNER)/g" \
 	    -e "s/\$${package_folder}/$(PACKAGE_FOLDER)/g" $$f.in > $$f ; rm -f $$f.in ; done
-	chmod 755 build/deb/OHIFViewer/debian/rules
+	chmod 755 $(BUILD_DIR)/debian/rules
 
 deb: sources prepare
 	@echo "=== Запуск установки зависимостей ==="
-	@cd build/deb/OHIFViewer && \
-	    if sudo mk-build-deps -i -t "apt-get --no-install-recommends -y"; then \
+	@cd $(BUILD_DIR) && \
+	    if sudo --preserve-env=DEB_BUILD_PROFILES mk-build-deps -i -t "apt-get --no-install-recommends -y"; then \
 	    echo "=== [УСПЕХ] Зависимости успешно установлены ==="; \
 	    echo "Удаляем временный .deb файл..."; \
 	    sudo rm -f *build-deps_*_all.deb; \
@@ -39,7 +49,7 @@ deb: sources prepare
 	    echo "Поиск .deb файла для диагностики..."; \
 	    DEB_FILE=$$(ls -t *build-deps_*_all.deb 2>/dev/null | head -n 1); \
 	    if [ -z "$$DEB_FILE" ]; then \
-		echo "Критическая ошибка: .deb файл не найден в build/deb/OHIFViewer/"; \
+		echo "Критическая ошибка: .deb файл не найден в $(BUILD_DIR)/"; \
 		exit 1; \
 	    fi; \
 	    echo "Найден файл: $$DEB_FILE"; \
@@ -50,7 +60,7 @@ deb: sources prepare
 	    echo "\nВнимание: Файл $$DEB_FILE оставлен для ручного анализа. Удалите его вручную после исправления ошибок."; \
 	    exit 1; \
 	fi
-	cd build/deb/OHIFViewer ; dpkg-buildpackage --build=binary -uc -us -j$(shell nproc) -P$(OHIF_VIEWER_BUILD_PROFILES)
+	cd $(BUILD_DIR) ; dpkg-buildpackage --build=binary -uc -us -j$(shell nproc)
 
 clean:
 	rm -f control-stamp
