@@ -59,7 +59,7 @@ workflows:
             script:
                 - apt-get update -y
                 - apt-get install -y dpkg-dev devscripts debhelper equivs sudo curl unzip
-                - DIST_SUFFIX=${DISTRO} make deb
+                - DIST_SUFFIX=${DIST_SUFFIX} make deb
             artifacts:
               paths:
                 - build/deb/*.deb
