@@ -1,1 +1,0 @@
-ScriptAlias "/ohif-viewer" "/usr/share/${package_folder}/web/ohif-viewer.cgi"

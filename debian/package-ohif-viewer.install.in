@@ -1,4 +1,3 @@
 # OHIF Viewer apache settings
-etc/apache2/conf.d/somi.d/*
-usr/share/${package_folder}/web/ohif-viewer.cgi
+usr/share/${package_folder}/web/lib/SOMI/Web/Plugin/OHIFViewer.pm
 usr/share/${package_folder}/web/assets/ohif-viewer/*
