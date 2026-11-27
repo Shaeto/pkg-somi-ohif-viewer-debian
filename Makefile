@@ -1,13 +1,18 @@
 PACKAGE_OWNER ?= somi
 PACKAGE_FOLDER ?= somi
-OHIF_VIEWER_VERSION ?= 3.13.15
-OHIF_VIEWER_SRC ?= https://github.com/OHIF/Viewers/archive/refs/tags/v3.13.15.tar.gz
+OHIF_VIEWER_VERSION ?= 3.13.16
+OHIF_VIEWER_SRC ?= https://github.com/OHIF/Viewers/archive/refs/tags/v3.13.16.tar.gz
 FILENAME = SOURCES/$(PACKAGE_OWNER)-ohif-viewer-$(OHIF_VIEWER_VERSION).tar.gz
 
 DIST_SUFFIX ?=
 DIST_NAME ?= unstable
 
 BUILD_DIR = build/deb/OHIFViewer
+
+BUILD_NPROC ?= 16
+REAL_NPROC := $(shell nproc)
+# Выбираем минимальное значение между BUILD_NPROC и REAL_NPROC
+JOBS := $(shell printf "%s\n%s\n" $(BUILD_NPROC) $(REAL_NPROC) | sort -n | head -n1)
 
 sources: $(FILENAME)
 	rm -f control-stamp
@@ -61,7 +66,8 @@ deb: sources prepare
 	    echo "\nВнимание: Файл $$DEB_FILE оставлен для ручного анализа. Удалите его вручную после исправления ошибок."; \
 	    exit 1; \
 	fi
-	cd $(BUILD_DIR) ; dpkg-buildpackage --build=binary -uc -us -j$(shell nproc)
+	@echo "Используем потоков: $(JOBS) (лимит: $(BUILD_NPROC), доступно: $(REAL_NPROC))"
+	cd $(BUILD_DIR) ; dpkg-buildpackage --build=binary -uc -us -j$(JOBS)
 
 clean:
 	rm -f control-stamp
