@@ -72,17 +72,18 @@ jobs:
             exit 1
           fi
 
-          shopt -s nullglob
           uploaded=0
 
           for deb_file in build/deb/*.deb; do
+            [ -f "$deb_file" ] || continue
             filename=$(basename "$deb_file")
 
-            # Пропускаем пакеты с отладочными символами (-dbgsym)
-            if [[ "$filename" == *-dbgsym_* ]]; then
-              echo "Skipping debug symbols package: $filename"
-              continue
-            fi
+            case "$filename" in
+              *-dbgsym_*)
+                echo "Skipping debug symbols package: $filename"
+                continue
+                ;;
+            esac
 
             echo "Uploading $filename to $REGISTRY_URL (dist=$DISTRO, comp=$COMPONENT)..."
             curl --fail-with-body -sS \
