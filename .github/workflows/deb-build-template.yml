@@ -132,6 +132,12 @@ jobs:
       - name: Push to gh-pages
         run: |
           cd gh-pages
+          # Инициализируем git, если ветки gh-pages ещё не было и checkout её не создал
+          if [ ! -d ".git" ]; then
+            git init
+            git remote add origin "https://x-access-token:${{ github.token }}@://github.com{{ github.repository }}.git"
+          fi
+
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@://github.com"
 
