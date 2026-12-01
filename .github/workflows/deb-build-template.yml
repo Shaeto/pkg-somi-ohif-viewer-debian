@@ -86,11 +86,11 @@ jobs:
 
             echo "Uploading $filename to $REGISTRY_URL (dist=$DISTRO, comp=$COMPONENT)..."
             curl --fail-with-body -sS \
-              --header "Authorization: Api-Key ${YC_API_KEY}" \
+              --user "api_key:${YC_API_KEY}" \
               --url-query "dist=${DISTRO}" \
               --url-query "comp=${COMPONENT}" \
               --upload-file "$deb_file" \
-              "${REGISTRY_URL}/upload/"
+              "${REGISTRY_URL}"
             echo ""
             uploaded=$((uploaded + 1))
           done
