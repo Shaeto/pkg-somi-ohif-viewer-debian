@@ -4,12 +4,12 @@
 
 ## Предварительные требования
 
-* Bun - https://bun.com/docs/installation
+* Дополнительно ничего не нужно
 
 ## Сборка
 
 ```bash
-git clone https://git@git.sourcecraft.dev/evgeny-sabelskiy/pkg-somi-ohif-viewer-debian.git
+git clone https://git@git.sourcecraft.dev/novoscript/pkg-somi-ohif-viewer-debian.git
 cd pkg-somi-ohif-viewer-debian
 make deb
 ```
