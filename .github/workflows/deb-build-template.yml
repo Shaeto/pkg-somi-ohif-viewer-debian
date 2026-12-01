@@ -1,34 +1,31 @@
-name: Template - Build and Publish DEB
+name: Template - Build and Push DEB to Yandex Registry
 
 on:
   workflow_call:
     inputs:
+      registry_url:
+        description: 'URL реестра для выгрузки (например, https://registry.yandexcloud.net/debian/<id>)'
+        required: true
+        type: string
       distro:
-        description: 'Целевой дистрибутив (suite)'
+        description: 'Целевой дистрибутив (dist)'
         required: true
         type: string
       image:
         description: 'Docker-образ для сборки'
         required: true
         type: string
-      arch:
-        description: 'Архитектура пакета'
-        required: false
-        type: string
-        default: 'amd64'
       component:
-        description: 'Компонент APT'
+        description: 'Компонент APT (comp)'
         required: false
         type: string
         default: 'main'
     secrets:
-      GPG_PRIVATE_KEY:
+      YC_API_KEY:
         required: true
-      GPG_PASSPHRASE:
-        required: false
 
 jobs:
-  build-and-publish:
+  build-and-upload:
     runs-on: ubuntu-latest
     container:
       image: ${{ inputs.image }}
@@ -36,8 +33,8 @@ jobs:
       DEBIAN_FRONTEND: noninteractive
       TZ: Europe/Moscow
       DISTRO: ${{ inputs.distro }}
-      ARCH: ${{ inputs.arch }}
       COMPONENT: ${{ inputs.component }}
+      REGISTRY_URL: ${{ inputs.registry_url }}
 
     steps:
       - name: Checkout repository
@@ -48,7 +45,7 @@ jobs:
           apt-get update -y
           apt-get install -y --no-install-recommends \
             git ca-certificates dpkg-dev devscripts debhelper equivs \
-            sudo curl unzip make build-essential apt-utils gnupg
+            sudo curl unzip make build-essential
 
       - name: Build .deb package for ${{ inputs.distro }}
         run: |
@@ -66,80 +63,39 @@ jobs:
         run: |
           ls -lh build/deb/*.deb
 
-      - name: Checkout gh-pages branch
-        uses: actions/checkout@v4
-        with:
-          ref: gh-pages
-          path: gh-pages
-        continue-on-error: true
-
-      - name: Prepare APT pool and prune old versions
+      - name: Upload .deb to Yandex Cloud Registry
+        env:
+          YC_API_KEY: ${{ secrets.YC_API_KEY }}
         run: |
-          mkdir -p gh-pages/pool/${DISTRO}/${COMPONENT}
-          mkdir -p gh-pages/dists/${DISTRO}/${COMPONENT}/binary-${ARCH}
+          if [ -z "$YC_API_KEY" ]; then
+            echo "Ошибка: секрет YC_API_KEY не задан в настройках репозитория!"
+            exit 1
+          fi
 
-          # Копируем собранный .deb в пул конкретного дистрибутива
-          cp build/deb/*.deb gh-pages/pool/${DISTRO}/${COMPONENT}/
+          shopt -s nullglob
+          uploaded=0
 
-          # Автоудаление: оставляем 3 последние версии каждого пакета для этой платформы
-          cd gh-pages/pool/${DISTRO}/${COMPONENT}
-          for pkg in $(ls *.deb | cut -d'_' -f1 | sort -u); do
-            ls -1v ${pkg}_*.deb | head -n -3 | xargs -r rm -f
+          for deb_file in build/deb/*.deb; do
+            filename=$(basename "$deb_file")
+
+            # Пропускаем пакеты с отладочными символами (-dbgsym)
+            if [[ "$filename" == *-dbgsym_* ]]; then
+              echo "Skipping debug symbols package: $filename"
+              continue
+            fi
+
+            echo "Uploading $filename to $REGISTRY_URL (dist=$DISTRO, comp=$COMPONENT)..."
+            curl --fail-with-body -sS \
+              --header "Authorization: Api-Key ${YC_API_KEY}" \
+              --url-query "dist=${DISTRO}" \
+              --url-query "comp=${COMPONENT}" \
+              --upload-file "$deb_file" \
+              "${REGISTRY_URL}/upload/"
+            echo ""
+            uploaded=$((uploaded + 1))
           done
 
-      - name: Generate APT metadata and sign Release
-        env:
-          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
-          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
-        run: |
-          echo "$GPG_PRIVATE_KEY" | gpg --batch --import
-          KEY_ID=$(gpg --list-secret-keys --with-colons | awk -F: '/^sec:/ {print $5; exit}')
-
-          cd gh-pages
-
-          # Экспортируем публичный ключ в корень репозитория
-          gpg --armor --export "$KEY_ID" > public.key
-
-          # Генерируем Packages и Packages.gz для выбранного дистрибутива
-          dpkg-scanpackages --arch ${ARCH} pool/${DISTRO}/${COMPONENT} /dev/null \
-            > dists/${DISTRO}/${COMPONENT}/binary-${ARCH}/Packages
-          gzip -9c dists/${DISTRO}/${COMPONENT}/binary-${ARCH}/Packages \
-            > dists/${DISTRO}/${COMPONENT}/binary-${ARCH}/Packages.gz
-
-          # Генерируем Release для выбранного дистрибутива
-          apt-ftparchive \
-            -o APT::FTPArchive::Release::Origin="Shaeto" \
-            -o APT::FTPArchive::Release::Label="SOMI OHIF Viewer" \
-            -o APT::FTPArchive::Release::Suite="${DISTRO}" \
-            -o APT::FTPArchive::Release::Codename="${DISTRO}" \
-            -o APT::FTPArchive::Release::Architectures="${ARCH}" \
-            -o APT::FTPArchive::Release::Components="${COMPONENT}" \
-            release dists/${DISTRO} > dists/${DISTRO}/Release
-
-          # Подписываем Release (Release.gpg и InRelease)
-          if [ -n "$GPG_PASSPHRASE" ]; then
-            echo "$GPG_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 \
-              --default-key "$KEY_ID" -abs -o dists/${DISTRO}/Release.gpg dists/${DISTRO}/Release
-            echo "$GPG_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 \
-              --default-key "$KEY_ID" --clearsign -o dists/${DISTRO}/InRelease dists/${DISTRO}/Release
-          else
-            gpg --batch --yes --default-key "$KEY_ID" -abs -o dists/${DISTRO}/Release.gpg dists/${DISTRO}/Release
-            gpg --batch --yes --default-key "$KEY_ID" --clearsign -o dists/${DISTRO}/InRelease dists/${DISTRO}/Release
+          if [ "$uploaded" -eq 0 ]; then
+            echo "Ошибка: не найдено ни одного целевого .deb пакета для загрузки!"
+            exit 1
           fi
-
-      - name: Push to gh-pages
-        run: |
-          cd gh-pages
-          # Инициализируем git, если ветки gh-pages ещё не было и checkout её не создал
-          if [ ! -d ".git" ]; then
-            git init
-            git remote add origin "https://x-access-token:${{ github.token }}@://github.com{{ github.repository }}.git"
-          fi
-
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@://github.com"
-
-          git checkout --orphan temp-gh-pages
-          git add -A
-          git commit -m "Update APT repository for ${DISTRO} (${ARCH})"
-          git push -f origin temp-gh-pages:gh-pages

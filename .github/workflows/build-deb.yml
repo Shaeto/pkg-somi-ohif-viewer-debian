@@ -13,10 +13,9 @@ on:
           - debian-12-bookworm
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  # Вспомогательная джоба сопоставляет выбранную платформу с Docker-образом и именем дистрибутива
   resolve-platform:
     runs-on: ubuntu-latest
     outputs:
@@ -36,12 +35,11 @@ jobs:
               ;;
           esac
 
-  # Вызов шаблона сборки с параметрами выбранной платформы
   run-build:
     needs: resolve-platform
     uses: ./.github/workflows/deb-build-template.yml
     with:
+      registry_url: 'https://registry.yandexcloud.net/debian/cn1msvccdkf8i0r99q2r'
       distro: ${{ needs.resolve-platform.outputs.distro }}
       image: ${{ needs.resolve-platform.outputs.image }}
-      arch: amd64
     secrets: inherit
