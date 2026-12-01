@@ -1,0 +1,141 @@
+name: Template - Build and Publish DEB
+
+on:
+  workflow_call:
+    inputs:
+      distro:
+        description: 'Целевой дистрибутив (suite)'
+        required: true
+        type: string
+      image:
+        description: 'Docker-образ для сборки'
+        required: true
+        type: string
+      arch:
+        description: 'Архитектура пакета'
+        required: false
+        type: string
+        default: 'amd64'
+      component:
+        description: 'Компонент APT'
+        required: false
+        type: string
+        default: 'main'
+    secrets:
+      GPG_PRIVATE_KEY:
+        required: true
+      GPG_PASSPHRASE:
+        required: false
+
+jobs:
+  build-and-publish:
+    runs-on: ubuntu-latest
+    container:
+      image: ${{ inputs.image }}
+    env:
+      DEBIAN_FRONTEND: noninteractive
+      TZ: Europe/Moscow
+      DISTRO: ${{ inputs.distro }}
+      ARCH: ${{ inputs.arch }}
+      COMPONENT: ${{ inputs.component }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies and Bun
+        run: |
+          apt-get update -y
+          apt-get install -y --no-install-recommends \
+            git ca-certificates dpkg-dev devscripts debhelper equivs \
+            sudo curl unzip make build-essential apt-utils gnupg
+          curl -fsSL https://bun.sh | bash
+          echo "$HOME/.bun/bin" >> $GITHUB_PATH
+
+      - name: Build .deb package for ${{ inputs.distro }}
+        run: |
+          mkdir -p build_logs
+          make deb 2>&1 | tee build_logs/compile.log
+
+      - name: Upload build logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-logs-${{ inputs.distro }}
+          path: build_logs/compile.log
+
+      - name: Verify built .deb
+        run: |
+          ls -lh build/deb/*.deb
+
+      - name: Checkout gh-pages branch
+        uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          path: gh-pages
+        continue-on-error: true
+
+      - name: Prepare APT pool and prune old versions
+        run: |
+          mkdir -p gh-pages/pool/${DISTRO}/${COMPONENT}
+          mkdir -p gh-pages/dists/${DISTRO}/${COMPONENT}/binary-${ARCH}
+
+          # Копируем собранный .deb в пул конкретного дистрибутива
+          cp build/deb/*.deb gh-pages/pool/${DISTRO}/${COMPONENT}/
+
+          # Автоудаление: оставляем 3 последние версии каждого пакета для этой платформы
+          cd gh-pages/pool/${DISTRO}/${COMPONENT}
+          for pkg in $(ls *.deb | cut -d'_' -f1 | sort -u); do
+            ls -1v ${pkg}_*.deb | head -n -3 | xargs -r rm -f
+          done
+
+      - name: Generate APT metadata and sign Release
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+        run: |
+          echo "$GPG_PRIVATE_KEY" | gpg --batch --import
+          KEY_ID=$(gpg --list-secret-keys --with-colons | awk -F: '/^sec:/ {print $5; exit}')
+
+          cd gh-pages
+
+          # Экспортируем публичный ключ в корень репозитория
+          gpg --armor --export "$KEY_ID" > public.key
+
+          # Генерируем Packages и Packages.gz для выбранного дистрибутива
+          dpkg-scanpackages --arch ${ARCH} pool/${DISTRO}/${COMPONENT} /dev/null \
+            > dists/${DISTRO}/${COMPONENT}/binary-${ARCH}/Packages
+          gzip -9c dists/${DISTRO}/${COMPONENT}/binary-${ARCH}/Packages \
+            > dists/${DISTRO}/${COMPONENT}/binary-${ARCH}/Packages.gz
+
+          # Генерируем Release для выбранного дистрибутива
+          apt-ftparchive \
+            -o APT::FTPArchive::Release::Origin="Shaeto" \
+            -o APT::FTPArchive::Release::Label="SOMI OHIF Viewer" \
+            -o APT::FTPArchive::Release::Suite="${DISTRO}" \
+            -o APT::FTPArchive::Release::Codename="${DISTRO}" \
+            -o APT::FTPArchive::Release::Architectures="${ARCH}" \
+            -o APT::FTPArchive::Release::Components="${COMPONENT}" \
+            release dists/${DISTRO} > dists/${DISTRO}/Release
+
+          # Подписываем Release (Release.gpg и InRelease)
+          if [ -n "$GPG_PASSPHRASE" ]; then
+            echo "$GPG_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 \
+              --default-key "$KEY_ID" -abs -o dists/${DISTRO}/Release.gpg dists/${DISTRO}/Release
+            echo "$GPG_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 \
+              --default-key "$KEY_ID" --clearsign -o dists/${DISTRO}/InRelease dists/${DISTRO}/Release
+          else
+            gpg --batch --yes --default-key "$KEY_ID" -abs -o dists/${DISTRO}/Release.gpg dists/${DISTRO}/Release
+            gpg --batch --yes --default-key "$KEY_ID" --clearsign -o dists/${DISTRO}/InRelease dists/${DISTRO}/Release
+          fi
+
+      - name: Push to gh-pages
+        run: |
+          cd gh-pages
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@://github.com"
+
+          git checkout --orphan temp-gh-pages
+          git add -A
+          git commit -m "Update APT repository for ${DISTRO} (${ARCH})"
+          git push -f origin temp-gh-pages:gh-pages
