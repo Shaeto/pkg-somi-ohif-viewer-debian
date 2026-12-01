@@ -91,7 +91,7 @@ jobs:
               --url-query "dist=${DISTRO}" \
               --url-query "comp=${COMPONENT}" \
               --upload-file "$deb_file" \
-              "${REGISTRY_URL}"
+              "${REGISTRY_URL}/upload/"
             echo ""
             uploaded=$((uploaded + 1))
           done
