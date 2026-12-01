@@ -43,14 +43,12 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install build dependencies and Bun
+      - name: Install build dependencies
         run: |
           apt-get update -y
           apt-get install -y --no-install-recommends \
             git ca-certificates dpkg-dev devscripts debhelper equivs \
             sudo curl unzip make build-essential apt-utils gnupg
-          curl -fsSL https://bun.sh | bash
-          echo "$HOME/.bun/bin" >> $GITHUB_PATH
 
       - name: Build .deb package for ${{ inputs.distro }}
         run: |
